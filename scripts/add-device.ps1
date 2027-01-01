@@ -4,7 +4,8 @@
 # Does everything up to "send the file to the device":
 #   1. generates a WireGuard keypair on the VPS (inside the awg container)
 #   2. appends a [Peer] block to awg0.conf (next free 10.8.1.x), copies it
-#      into the container and hot-applies it with `awg syncconf` (no restart)
+#      into the container and hot-applies it with `awg syncconf` (no restart),
+#      then adds the kernel route the syncconf misses (else one-way tunnel)
 #   3. writes devices/<name>.yaml from devices/pc-main.yaml as template:
 #      swaps tunnel IP + private key, mobile-friendly DNS, log-level info
 #   4. git commit + push (so the device can import by URL too)
@@ -60,6 +61,12 @@ if (-not $TunnelIp) {
 Vps ("printf '\n[Peer]\n# %s - added %s\nPublicKey = %s\nPresharedKey = %s\nAllowedIPs = %s/32\n' " +
      "'$Name' '$(Get-Date -Format yyyy-MM-dd)' '$pub' '$psk' '$TunnelIp' >> $conf")
 Vps "docker cp $conf amnezia-awg2:$containerConf && docker exec amnezia-awg2 awg syncconf awg0 $containerConf"
+# syncconf loads the peer but does NOT add the kernel route -- without it the
+# VPS answers the device into the docker bridge instead of back through the
+# tunnel: one-way tunnel (keepalives flow, every TCP dial times out).
+# awg-quick adds these routes on container start; hot-applied peers need them
+# by hand. (aphone 2027-01-01: this was the phone-stall root cause.)
+Vps "docker exec amnezia-awg2 ip route replace $TunnelIp dev awg0 scope link"
 
 # --- 4. device yaml from the PC template -----------------------------------------
 $y = Get-Content (Join-Path $repo 'devices\pc-main.yaml') -Raw
