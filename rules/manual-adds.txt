@@ -1,0 +1,4 @@
+# Ad-hoc DIRECT additions -- sites relatives report as banned/broken go here.
+# One IP or CIDR per line. # comments allowed, blank lines ignored.
+#
+# These are merged into the same payload as direct-ips.txt and games-ips.txt.

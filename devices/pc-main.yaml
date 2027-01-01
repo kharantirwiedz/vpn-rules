@@ -1,0 +1,93 @@
+# =============================================================================
+# pc-main.yaml -- the "everything file" for this PC (Clash Verge Rev profile)
+#
+# Import: Clash Verge Rev -> Profiles -> Import (local file) -> this file.
+# The rulebook itself lives on GitHub (vpn-rules repo) and is pulled hourly,
+# so rule edits propagate to every device without re-sending anything.
+# =============================================================================
+
+mixed-port: 7890            # local SOCKS5/HTTP proxy port -- handy for games
+                            # that ignore the TUN; can be disabled if unused
+mode: rule
+log-level: info
+
+# --- TUN mode: all traffic on this PC is decided by mihomo -------------------
+tun:
+  enable: true
+  stack: system
+  auto-route: true
+  dns-hijack:
+    - "any:53"
+    - "tcp://any:53"
+
+# --- DNS ----------------------------------------------------------------------
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - "+.lan"
+    - "+.local"
+  default-nameserver:
+    - 1.1.1.1               # bootstrap resolver (plain IP, queried directly)
+  nameserver:
+    - 192.168.1.1           # router/ISP DNS. Rollout test #5: if direct-list
+                            # sites resolve wrong or slowly, switch this to
+                            # 1.1.1.1 or 77.88.8.8 and re-save the profile.
+
+# --- The tunnel (AmneziaWG 3.1) ------------------------------------------------
+proxies:
+  - name: vps
+    type: wireguard
+    server: 171.22.114.25
+    port: 30166
+    ip: 10.8.1.5/32
+    private-key: 0Jg6Q7HM8EAKXk4HfRPMBjf4/Xi3VZ/b2jhtlEUzFmk=
+    public-key: ZLmaiXWgQGQUYLTqCft0xIPtuekMTbtGaAxnAJdFNA0=
+    pre-shared-key: C1QAFTFFkkQrHLom97VCe8t8zhaO5GMGEONrTTZ8690=
+    udp: true
+    mtu: 1280
+    amnezia-wg-option:
+      version: 3                            # AWG 3.1 implementation
+      jc: 5
+      jmin: 10
+      jmax: 50
+      s1: 12
+      s2: 12
+      s3: 12
+      s4: 12
+      h1: 1
+      h2: 2
+      h3: 3
+      h4: 4
+      header-protection-key: fPTTKo4snUx1U+cMeTVk9f4CiJ4SI9QgDQ6BZ9XVA2U=
+      rekey-after-time: 100-120
+      rekey-timeout: 3-7
+      reject-after-time: 150-180
+      keepalive-timeout: 5-15
+      max-handshake-attempts: 15-20
+      random-trailers: true
+      disable-cookies: true
+
+# --- The rulebook --------------------------------------------------------------
+rule-providers:
+  direct-ips:
+    type: http
+    behavior: ipcidr
+    format: text
+    url: https://raw.githubusercontent.com/kharantirwiedz/vpn-rules/main/generated/direct-ips.payload.txt
+    interval: 3600                          # hourly pull; central edits land <= 1 h
+    path: ./ruleset/direct-ips.txt
+
+rules:
+  # 1) LOOP FIX -- must stay first: keeps the tunnel's own socket out of the TUN
+  #    (mihomo AWG3+TUN silent-handshake-failure bug, issues #3204/#3224)
+  - IP-CIDR,171.22.114.25/32,DIRECT,no-resolve
+  # 2) LAN stays local
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+  # 3) The rulebook: white IPs go DIRECT (local ISP exit)
+  - RULE-SET,direct-ips,DIRECT
+  # 4) Default: everything else exits through the VPS
+  - MATCH,vps
