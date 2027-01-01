@@ -36,17 +36,18 @@ ROM doesn't kill the tunnel overnight).
 | `generated/direct-ips.payload.txt` | merged payload, rebuilt by the Action |
 | `devices/*.yaml` | one "everything file" per device (keys inside) |
 | `.github/workflows/build.yml` | rebuilds the payload on every master-list edit |
+| `scripts/*.ps1,*.sh` | owner's one-command ops: refresh-tunnel (win/vps/linux), add-device, refresh-rules |
 | `docs/pc-setup-guide.md` | step-by-step guide for the Windows PC |
 
 ## Owner's ops notes
 
 - **Add a site or game:** edit the matching `rules/*.txt` in the GitHub web UI.
   The Action rebuilds the payload; every device picks it up within an hour.
-- **Add a device:** on the VPS: `awg genkey` -> append a `[Peer]` block to
-  `/opt/amnezia/amnezia-awg2/awg0.conf` -> `docker cp` into the container ->
-  `docker exec amnezia-awg2 awg syncconf awg0 /opt/amnezia/awg/awg0.conf`.
-  Then copy `devices/pc-main.yaml`, swap the keys + tunnel IP, send the file.
-  ~2 minutes per device.
+- **Add a device:** run `scripts\add-device.ps1 -Name <name>` -- it generates the
+  keypair on the VPS, appends + hot-applies the `[Peer]` (no restart), writes
+  `devices/<name>.yaml` from the PC template (mobile-friendly DNS included) and
+  pushes it. Then on the device: install app -> import `devices/<name>.yaml` ->
+  connect. Manual equivalent is described in the script's header.
 - **Device configs contain private keys** and live in this public repo --
   acceptable for WireGuard-class keys. If it ever bothers anyone, move
   `devices/` to a private repo.
