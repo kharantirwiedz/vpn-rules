@@ -14,9 +14,9 @@ log-level: info
 # --- TUN mode: all traffic on this PC is decided by mihomo -------------------
 tun:
   enable: true
-  stack: gvisor                           # Verge merges its own tun options over the
-                                          # profile (runtime showed "mips") -- this is
-                                          # a safe default for standalone mihomo runs
+  stack: system                           # PHONE FIX (trial): gvisor stalled every
+                                          # download on the phone -- the system stack
+                                          # uses the ROM's own TUN handling instead
   auto-route: true
   dns-hijack:
     - "any:53"
@@ -48,8 +48,10 @@ proxies:
     public-key: ZLmaiXWgQGQUYLTqCft0xIPtuekMTbtGaAxnAJdFNA0=
     pre-shared-key: C1QAFTFFkkQrHLom97VCe8t8zhaO5GMGEONrTTZ8690=
     udp: true
-    mtu: 1280                           # EXPERIMENT: inner stack MTU (default 1420) --
-                                        # YouTube-edge stall diagnosis, keep or revert
+    mtu: 1200                           # PHONE FIX (trial): 1280 + AWG junk/trailers
+                                        # overflowed the phone's downlink (~1400 on
+                                        # LTE) -> downloads stalled. Try 1140 if it
+                                        # still stalls. PC keeps 1280 (works there).
     amnezia-wg-option:
       version: 3                            # AWG 3.1 implementation
       jc: 5
